@@ -1,0 +1,11 @@
+{
+  "name": "tinyshield-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build-variants.mjs",
+    "test": "node --test test/",
+    "serve": "node server.mjs",
+    "analyze": "node analyze.mjs"
+  }
+}
