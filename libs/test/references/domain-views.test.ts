@@ -1,25 +1,30 @@
 import { expect, test } from 'vitest'
 import { CreateDomainViews } from '@filteringdev/tinyshield-lib/references'
 
-test('preserves collected domains and explicit wildcards in matching groups', () => {
+test('collapses duplicate suffixes in every matching view', () => {
   const Domains = new Set(['example.com', 'other.org', 'example.net', 'sub.example.com', 'wild.*'])
   const Views = CreateDomainViews(Domains)
+  const Expected = new Set(['example.tld', 'other.org', 'wild.tld'])
 
-  expect(Views.get('Normal')).toEqual(new Set(['example.*', 'other.org', 'wild.*']))
-  expect(Views.get('Full')).toEqual(Domains)
+  expect(Views.get('Normal')).toEqual(Expected)
+  expect(Views.get('Full')).toEqual(Expected)
   expect([...Views.get('EachDomain')!]).toEqual([
-    new Set(['example.*']), new Set(['other.org']), new Set(['wild.*'])
+    new Set(['example.tld']), new Set(['other.org']), new Set(['wild.tld'])
   ])
   expect([...Views.get('EachDomainFull')!]).toEqual([
-    new Set(['example.com', 'example.net', 'sub.example.com']), new Set(['other.org']), new Set(['wild.*'])
+    new Set(['example.tld']), new Set(['other.org']), new Set(['wild.tld'])
+  ])
+  expect([...Views.get('Groups')!.values()]).toEqual([
+    new Set(['example.tld']), new Set(['other.org']), new Set(['wild.tld'])
   ])
 })
 
-test('explicit wildcards and concrete domains remain one group', () => {
+test('explicit wildcards and covered concrete domains collapse to .tld', () => {
   const Domains = new Set(['example.*', 'example.com', 'sub.example.net'])
   const Views = CreateDomainViews(Domains)
-  expect(Views.get('Normal')).toEqual(new Set(['example.*']))
-  expect([...Views.get('EachDomainFull')!]).toEqual([Domains])
+  expect(Views.get('Normal')).toEqual(new Set(['example.tld']))
+  expect(Views.get('Full')).toEqual(new Set(['example.tld']))
+  expect([...Views.get('EachDomainFull')!]).toEqual([new Set(['example.tld'])])
 })
 
 test('domain views and group names do not depend on input order', () => {

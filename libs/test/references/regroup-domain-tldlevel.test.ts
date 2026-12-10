@@ -15,6 +15,12 @@ test('RegroupDomainTldLevel keep subdomain elements if their parent domain does 
   return expect(Actual).toEqual(Expected)
 })
 
+test('RegroupDomainTldLevel normalizes wildcard suffixes and removes covered children', () => {
+  const Origin = new Set(['example.*', 'sub.example.tld'])
+  const Expected = new Set([new Set(['example.tld'])])
+  return expect(RegroupDomainTldLevel(Origin)).toEqual(Expected)
+})
+
 test('RegroupDomainTldLevel throw error if multiple domains with the same TLD level exist', () => {
   const Origin = new Set(['duckduckgo.com', 'duckduckgo.co.kr', 'duckduckgo.co.jp'])
   let ErrorInstance: Error | undefined

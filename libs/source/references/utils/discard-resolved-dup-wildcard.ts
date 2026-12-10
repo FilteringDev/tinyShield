@@ -9,11 +9,11 @@ type ParsedEntry = {
 }
 
 function ParseEntry(Entry: string): ParsedEntry {
-  if (Entry.endsWith('.*')) {
-    const Stem = Entry.slice(0, -2)
+  if (Entry.endsWith('.*') || Entry.endsWith('.tld')) {
+    const Stem = Entry.slice(0, Entry.endsWith('.tld') ? -4 : -2)
     const RootLabel = Stem.split('.').at(-1) ?? Stem
     return {
-      Entry,
+      Entry: `${Stem}.tld`,
       RootLabel,
       Stem,
       PublicSuffix: null,
@@ -76,7 +76,7 @@ export function DiscardResolvedDupWildcard(OriginSet: Set<string>): Set<string> 
     }
 
     if ((ConcreteSuffixes.get(Entry.Stem)?.size ?? 0) >= 2) {
-      return ParseEntry(`${Entry.Stem}.*`)
+      return ParseEntry(`${Entry.Stem}.tld`)
     }
 
     return Entry

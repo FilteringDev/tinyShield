@@ -22,8 +22,9 @@ export type TASDomainContainer =
   Map<'Groups', Map<Set<string>, Set<string>>>
 
 export function CreateDomainViews(Domains: Set<string>): TASDomainContainer {
-  const FullDomains = new Set([...Domains].sort())
-  const NormalDomains = DiscardResolvedDupWildcard(FullDomains)
+  const SortedDomains = new Set([...Domains].sort())
+  const NormalDomains = DiscardResolvedDupWildcard(SortedDomains)
+  const FullDomains = new Set(NormalDomains)
   const EachDomain = RegroupDomainTldLevel(NormalDomains)
   const MatchingGroups = new Map<string, Set<string>>()
   for (const Domain of FullDomains) {

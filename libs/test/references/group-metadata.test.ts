@@ -23,7 +23,7 @@ class TestStandardBuild extends StandardBuild {
   }
 }
 
-test('group metadata maps collected domains without expanding wildcard suffixes', async () => {
+test('group metadata maps only canonical .tld domains', async () => {
   const Root = await mkdtemp(join(tmpdir(), 'tinyshield-group-'))
   try {
     const Directory = join(Root, 'dist/grouped/e')
@@ -34,7 +34,7 @@ test('group metadata maps collected domains without expanding wildcard suffixes'
     await Builder.MakeGroupMetadata()
     const Metadata: unknown = JSON.parse(await readFile(join(Root, 'dist/grouped/metadata.json'), 'utf8'))
     expect(Metadata).toEqual({
-      DomainMapping: { 'example.*': 'example.tld', 'example.com': 'example.tld', 'example.net': 'example.tld' },
+      DomainMapping: { 'example.tld': 'example.tld' },
       FileMapping: {
         'example.tld': {
           SHA386: createHash('sha384').update(Content).digest('hex').toUpperCase(),
@@ -62,18 +62,22 @@ test('standard and grouped workers build with collected matching rules', async (
     const Grouped = await readFile(join(Root, 'dist/grouped/e/tinyShield-example.tld.user.js'), 'utf8')
     const Notebookcheck = await readFile(join(Root, 'dist/grouped/n/tinyShield-notebookcheck.tld.user.js'), 'utf8')
     for (const Output of [Standard, Notebookcheck]) {
-      expect(Output).toContain('@match      *://notebookcheck.*/*')
-      expect(Output).toContain('@match      *://*.notebookcheck.*/*')
+      expect(Output).toContain('@match      *://notebookcheck.tld/*')
+      expect(Output).toContain('@match      *://*.notebookcheck.tld/*')
+      expect(Output).not.toContain('notebookcheck.*')
       expect(Output).not.toContain('@include')
     }
     for (const Output of [Standard, Grouped]) {
-      expect(Output).toContain('@match      *://*.example.com/*')
-      expect(Output).toContain('@match      *://*.example.net/*')
-      expect(Output).not.toContain('example.org')
-      expect(Output).not.toContain('example.*')
+      expect(Output).toContain('@match      *://example.tld/*')
+      expect(Output).toContain('@match      *://*.example.tld/*')
+      const MatchRules = Output.match(/^\/\/ @match\s+.*$/gm)?.join('\n')
+      expect(MatchRules).not.toContain('example.com')
+      expect(MatchRules).not.toContain('example.net')
+      expect(MatchRules).not.toContain('example.org')
+      expect(MatchRules).not.toContain('example.*')
       expect(Output).not.toContain('@include')
     }
-    expect(Grouped).not.toContain('notebookcheck.*')
+    expect(Grouped).not.toContain('notebookcheck.tld')
   } finally {
     await rm(Root, { recursive: true, force: true })
   }

@@ -18,7 +18,7 @@ tinyShieldスクリプトは、Adblockコミュニティによって管理され
 ### クイックスタート
 このユーザースクリプトを検出するには、次のURLをクリックしてください。
 
-生成されたスクリプトは元データの `.*` パターンを `@match` に保持します。このルールには、Violentmonkey のようにホスト末尾のワイルドカードに対応した実行環境が必要です。具体的なドメインには標準の `@match` を使用します。
+生成されたスクリプトは、`.*` で終わる元パターンを `.tld` の `@match` ルールに正規化します。同じ名前に異なる public suffix が2つ以上入力された場合、`example.com` と `example.org` の代わりに `example.tld` だけを生成し、集約対象の具体的なドメインは出力から除外します。この接尾辞ワイルドカードには、Violentmonkey の `.tld` 記法をサポートする実行環境が必要です。
 
 https://cdn.jsdelivr.net/npm/@filteringdev/tinyshield@latest/dist/tinyShield.user.js
 

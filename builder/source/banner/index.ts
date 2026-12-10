@@ -1,3 +1,5 @@
+import { DiscardResolvedDupWildcard } from '@filteringdev/tinyshield-lib/references'
+
 export interface BannerOptions {
   Version: string
   BuildType: 'production' | 'development'
@@ -14,7 +16,8 @@ export interface BannerOptions {
 }
 
 export function CreateBanner(Options: BannerOptions): string {
-  if (Options.Domains.size === 0) throw new Error('No domains available for userscript matching.')
+  const Domains = DiscardResolvedDupWildcard(Options.Domains)
+  if (Domains.size === 0) throw new Error('No domains available for userscript matching.')
 
   let BannerString: string = '// ==UserScript==\n'
   BannerString += `// @name         ${Options.BuildType === 'production' ? Options.Name : Options.Name + ' (Development)'}\n`
@@ -40,7 +43,7 @@ export function CreateBanner(Options: BannerOptions): string {
   }
   BannerString += '//\n'
 
-  for (const Domain of Options.Domains) {
+  for (const Domain of Domains) {
     BannerString += `// @match      *://${Domain}/*\n`
     BannerString += `// @match      *://*.${Domain}/*\n`
   }
