@@ -8,38 +8,46 @@ const AGBaseFilterListAdShieldKeys = {
   Ending: 'END: Ad-Shield ad reinsertion'
 }
 
-export async function IndexAdShieldDomainsFromAG(): Promise<Set<string>> {
-  const FiltersListContent = await SimpleSecureReq.Request(new URL(AGBaseFilterListSpecificURL), { ExpectedAs: 'String' })
-  const AGTreeFiltersList = AGTree.FilterListParser.parse(FiltersListContent.Body)
-  let StartingLine = -1
-  let EndingLine = -1
-  for (const [Index, Filter] of AGTreeFiltersList.children.entries()) {
-    if (Filter.category === 'Comment' && typeof Filter.raws?.text === 'string' && Filter.raws?.text.includes(AGBaseFilterListAdShieldKeys.Starting)) {
-      StartingLine = Index
-    } else if (Filter.category === 'Comment' && typeof Filter.raws?.text === 'string' && Filter.raws?.text.includes(AGBaseFilterListAdShieldKeys.Ending)) {
-      EndingLine = Index
-    } else if (StartingLine !== -1 && EndingLine !== -1) {
-      break
-    } else if (Index === AGTreeFiltersList.children.length - 1) {
-      throw new Error('Could not find Ad-Shield ad reinsertion section in ' + AGBaseFilterListSpecificURL)
-    }
-  }
-  const AdShieldFilters = AGTreeFiltersList.children.filter((Filter, Index) => Index > StartingLine && Index < EndingLine)
-
+export function IndexAdShieldDomainsFromAGText(FiltersListContent: string): Set<string> {
+  const AGTreeFiltersList = AGTree.FilterListParser.parse(FiltersListContent)
   const AdShieldDomains = new Set<string>()
-  for (const Filter of AdShieldFilters) {
-    if (Filter.category === 'Cosmetic' && Filter.type === 'ScriptletInjectionRule') {
-      Filter.domains.children.forEach(Domain => AdShieldDomains.add(Domain.value))
-    } else if (Filter.category === 'Cosmetic' && Filter.type === 'JsInjectionRule') {
-      Filter.domains.children.forEach(Domain => AdShieldDomains.add(Domain.value))
-    } else if (Filter.category === 'Cosmetic' && Filter.type === 'HtmlFilteringRule') {
-      Filter.domains.children.forEach(Domain => AdShieldDomains.add(Domain.value))
-    } else if (Filter.category === 'Network' && Filter.type === 'NetworkRule' && typeof Filter.modifiers !== 'undefined' && Filter.modifiers.children.some(M => M.name.value === 'domain')) {
-      const DomainModifier = Filter.modifiers.children.find(M => M.name.value === 'domain')
-      if (typeof DomainModifier?.value?.value === 'string') {
-        DomainModifier.value.value.split('|').forEach(Domain => AdShieldDomains.add(Domain))
+  let InsideAdShieldSection = false
+  let FoundAdShieldSection = false
+
+  for (const Filter of AGTreeFiltersList.children) {
+    if (Filter.category === 'Comment' && typeof Filter.raws?.text === 'string') {
+      if (Filter.raws.text.includes(AGBaseFilterListAdShieldKeys.Starting)) {
+        InsideAdShieldSection = true
+        FoundAdShieldSection = true
+        continue
+      }
+      if (Filter.raws.text.includes(AGBaseFilterListAdShieldKeys.Ending)) {
+        InsideAdShieldSection = false
+        continue
       }
     }
+
+    if (!InsideAdShieldSection) continue
+
+    if (Filter.category === 'Cosmetic' && (
+      Filter.type === 'ScriptletInjectionRule' ||
+      Filter.type === 'JsInjectionRule' ||
+      Filter.type === 'HtmlFilteringRule'
+    )) {
+      Filter.domains.children.forEach(Domain => AdShieldDomains.add(Domain.value))
+    } else if (Filter.category === 'Network' && Filter.type === 'NetworkRule' && typeof Filter.modifiers !== 'undefined') {
+      Filter.modifiers.children
+        .filter(Modifier => Modifier.name.value === 'domain' || Modifier.name.value === 'from')
+        .forEach(Modifier => {
+          if (typeof Modifier.value?.value === 'string') {
+            Modifier.value.value.split('|').forEach(Domain => AdShieldDomains.add(Domain))
+          }
+        })
+    }
+  }
+
+  if (!FoundAdShieldSection) {
+    throw new Error('Could not find Ad-Shield ad reinsertion section in AdGuard filter list')
   }
 
   const FilteredDomains = [...AdShieldDomains].filter(Domain => {
@@ -52,4 +60,9 @@ export async function IndexAdShieldDomainsFromAG(): Promise<Set<string>> {
   })
 
   return new Set(FilteredDomains)
+}
+
+export async function IndexAdShieldDomainsFromAG(): Promise<Set<string>> {
+  const FiltersListContent = await SimpleSecureReq.Request(new URL(AGBaseFilterListSpecificURL), { ExpectedAs: 'String' })
+  return IndexAdShieldDomainsFromAGText(FiltersListContent.Body)
 }
