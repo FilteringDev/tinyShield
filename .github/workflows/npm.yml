@@ -128,7 +128,7 @@ jobs:
           grep -Fxq "package/dist/index.d.ts" "$library_contents"
           grep -Fxq "package/dist/references/index.js" "$library_contents"
       - name: Upload @filteringdev/tinyshield artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v8
         with:
           name: tinyshield-npm-${{ steps.metadata.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/npm-packages/tinyshield/*.tgz
@@ -136,7 +136,7 @@ jobs:
           compression-level: 0
           retention-days: 14
       - name: Upload @filteringdev/tinyshield-lib artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v8
         with:
           name: tinyshield-lib-npm-${{ steps.metadata.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/npm-packages/tinyshield-lib/*.tgz
@@ -169,7 +169,7 @@ jobs:
       - name: Update npm package manager
         run: npm install -g npm@latest
       - name: Download npm package artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.artifact }}-${{ needs.build.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/npm-package
