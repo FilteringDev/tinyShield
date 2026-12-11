@@ -7,12 +7,154 @@ on:
       - "*.*.*-build.*"
 
 jobs:
-  release:
-    name: Publish stable release
+  build:
+    name: Build npm packages
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      dist_tag: ${{ steps.metadata.outputs.dist_tag }}
+      artifact_suffix: ${{ steps.metadata.outputs.artifact_suffix }}
+    if: ${{ (github.event_name == 'release' && (github.event.release.prerelease == false || (github.event.release.prerelease == true && contains(github.event.release.tag_name, '-beta.')))) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && contains(github.ref, '-build.')) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up NodeJS LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+      - name: Update npm package manager
+        run: npm install -g npm@latest
+      - name: Resolve release metadata
+        id: metadata
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+          ARTIFACT_SUFFIX: ${{ github.run_id }}-${{ github.run_attempt }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+
+          version="${RELEASE_TAG#v}"
+          if [[ -z "$version" || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.+].+)?$ ]]; then
+            echo "Invalid release version derived from tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            if [[ "$IS_PRERELEASE" == "true" ]]; then
+              dist_tag="beta"
+            else
+              dist_tag="latest"
+            fi
+          else
+            dist_tag="build"
+          fi
+
+          {
+            echo "version=$version"
+            echo "dist_tag=$dist_tag"
+            echo "artifact_suffix=$ARTIFACT_SUFFIX"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install pnpm
+        run: npm install -g pnpm
+      - name: Set pnpm store-dir path
+        run: mkdir -p ~/.pnpm-store && pnpm config set store-dir ~/.pnpm-store
+      - name: Install dependencies
+        run: pnpm install --no-lockfile
+      - name: Bump package versions from tag
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          npm pkg set version="$VERSION"
+          npm pkg set version="$VERSION" -w libs
+      - name: Build
+        run: npm run build
+      - name: Prepare artifact directories
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-packages/tinyshield"
+          mkdir -p "$RUNNER_TEMP/npm-packages/tinyshield-lib"
+      - name: Pack @filteringdev/tinyshield
+        run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npm-packages/tinyshield"
+      - name: Pack @filteringdev/tinyshield-lib
+        working-directory: libs
+        run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npm-packages/tinyshield-lib"
+      - name: Verify npm package tarballs
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          verify_manifest() {
+            local archive="$1"
+            local expected_name="$2"
+
+            tar -xOf "$archive" package/package.json \
+              | EXPECTED_NAME="$expected_name" EXPECTED_VERSION="$VERSION" node --input-type=module -e '
+                  import { readFileSync } from "node:fs"
+                  const manifest = JSON.parse(readFileSync(0, "utf8"))
+                  if (manifest.name !== process.env.EXPECTED_NAME) {
+                    throw new Error("Expected " + process.env.EXPECTED_NAME + ", got " + manifest.name)
+                  }
+                  if (manifest.version !== process.env.EXPECTED_VERSION) {
+                    throw new Error("Expected version " + process.env.EXPECTED_VERSION + ", got " + manifest.version)
+                  }
+                '
+          }
+
+          mapfile -t userscript_tarballs < <(find "$RUNNER_TEMP/npm-packages/tinyshield" -maxdepth 1 -type f -name '*.tgz' -print)
+          mapfile -t library_tarballs < <(find "$RUNNER_TEMP/npm-packages/tinyshield-lib" -maxdepth 1 -type f -name '*.tgz' -print)
+
+          if (( ${#userscript_tarballs[@]} != 1 )); then
+            echo "Expected one userscript tarball, found ${#userscript_tarballs[@]}" >&2
+            exit 1
+          fi
+          if (( ${#library_tarballs[@]} != 1 )); then
+            echo "Expected one library tarball, found ${#library_tarballs[@]}" >&2
+            exit 1
+          fi
+
+          verify_manifest "${userscript_tarballs[0]}" "@filteringdev/tinyshield"
+          verify_manifest "${library_tarballs[0]}" "@filteringdev/tinyshield-lib"
+
+          tar -tzf "${userscript_tarballs[0]}" | grep -Fxq "package/dist/tinyShield.user.js"
+          tar -tzf "${userscript_tarballs[0]}" | grep -Fxq "package/dist/grouped/metadata.json"
+          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/index.js"
+          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/index.d.ts"
+          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/references/index.js"
+      - name: Upload @filteringdev/tinyshield artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyshield-npm-${{ steps.metadata.outputs.artifact_suffix }}
+          path: ${{ runner.temp }}/npm-packages/tinyshield/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Upload @filteringdev/tinyshield-lib artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyshield-lib-npm-${{ steps.metadata.outputs.artifact_suffix }}
+          path: ${{ runner.temp }}/npm-packages/tinyshield-lib/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    name: Publish ${{ matrix.package }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
       id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: "@filteringdev/tinyshield"
+            artifact: "tinyshield-npm"
+          - package: "@filteringdev/tinyshield-lib"
+            artifact: "tinyshield-lib-npm"
     steps:
       - name: Set up NodeJS LTS
         uses: actions/setup-node@v7
@@ -21,103 +163,87 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - name: Update npm package manager
         run: npm install -g npm@latest
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Install pnpm
-        run: npm install -g pnpm
-      - name: Set pnpm store-dir path
-        run: mkdir -p ~/.pnpm-store && pnpm config set store-dir ~/.pnpm-store
-      - name: Install dependencies
-        run: pnpm install --no-lockfile
-      - name: Bump @filteringdev/tinyshield package.json version from tag
-        uses: TypescriptPrime/bump-packagejson-version@8b461d950090eae85d58d8a0085bfc993abdea0d
-      - name: Bump @filteringdev/tinyshield-lib package.json version from tag
-        run: npm pkg set version="${GITHUB_REF_NAME#v}" -w libs
-      - name: Build
-        run: npm run build
-      - name: Publish @filteringdev/tinyshield to npm
-        working-directory: .
-        run: npm publish --access public
-      - name: Publish @filteringdev/tinyshield-lib to npm
-        working-directory: libs
-        run: npm publish --access public
-    if: ${{ github.event_name == 'release' && github.event.release.prerelease == false }}
-  beta-release:
-    name: Publish beta release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Set up NodeJS LTS
-        uses: actions/setup-node@v7
+      - name: Download npm package artifact
+        uses: actions/download-artifact@v4
         with:
-          node-version: "lts/*"
-          registry-url: "https://registry.npmjs.org"
-      - name: Update npm package manager
-        run: npm install -g npm@latest
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Install pnpm
-        run: npm install -g pnpm
-      - name: Set pnpm store-dir path
-        run: mkdir -p ~/.pnpm-store && pnpm config set store-dir ~/.pnpm-store
-      - name: Install dependencies
-        run: pnpm install --no-lockfile
-      - name: Bump @filteringdev/tinyshield package.json version from tag
-        uses: TypescriptPrime/bump-packagejson-version@8b461d950090eae85d58d8a0085bfc993abdea0d
-      - name: Bump @filteringdev/tinyshield-lib package.json version from tag
-        run: npm pkg set version="${GITHUB_REF_NAME#v}" -w libs
-      - name: Build
-        run: npm run build
-      - name: Publish @filteringdev/tinyshield to npm
-        working-directory: .
-        run: npm publish --tag beta --access public
-      - name: Publish @filteringdev/tinyshield-lib to npm
-        working-directory: libs
-        run: npm publish --tag beta --access public
-    if: ${{ github.event_name == 'release' && github.event.release.prerelease == true && contains(github.event.release.tag_name, '-beta.') }}
-  build-release:
-    name: Build release (no publish)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Set up NodeJS LTS
-        uses: actions/setup-node@v7
-        with:
-          node-version: "lts/*"
-          registry-url: "https://registry.npmjs.org"
-      - name: Update npm package manager
-        run: npm install -g npm@latest
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Install pnpm
-        run: npm install -g pnpm
-      - name: Set pnpm store-dir path
-        run: mkdir -p ~/.pnpm-store && pnpm config set store-dir ~/.pnpm-store
-      - name: Install dependencies
-        run: pnpm install --no-lockfile
-      - name: Bump @filteringdev/tinyshield package.json version from tag
-        uses: TypescriptPrime/bump-packagejson-version@8b461d950090eae85d58d8a0085bfc993abdea0d
-      - name: Bump @filteringdev/tinyshield-lib package.json version from tag
-        run: npm pkg set version="${GITHUB_REF_NAME#v}" -w libs
-      - name: Build
-        run: npm run build
-      - name: Publish @filteringdev/tinyshield to npm
-        working-directory: .
-        run: npm publish --tag build --access public
-      - name: Publish @filteringdev/tinyshield-lib to npm
-        working-directory: libs
-        run: npm publish --tag build --access public
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && contains(github.ref, '-build.') }}
+          name: ${{ matrix.artifact }}-${{ needs.build.outputs.artifact_suffix }}
+          path: ${{ runner.temp }}/npm-package
+      - name: Inspect npm package artifact
+        id: package
+        env:
+          EXPECTED_NAME: ${{ matrix.package }}
+          EXPECTED_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t tarballs < <(find "$RUNNER_TEMP/npm-package" -maxdepth 1 -type f -name '*.tgz' -print)
+          if (( ${#tarballs[@]} != 1 )); then
+            echo "Expected one downloaded tarball, found ${#tarballs[@]}" >&2
+            exit 1
+          fi
+
+          tarball="${tarballs[0]}"
+          tar -xOf "$tarball" package/package.json | node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const manifest = JSON.parse(readFileSync(0, "utf8"))
+            if (manifest.name !== process.env.EXPECTED_NAME) {
+              throw new Error("Expected " + process.env.EXPECTED_NAME + ", got " + manifest.name)
+            }
+            if (manifest.version !== process.env.EXPECTED_VERSION) {
+              throw new Error("Expected version " + process.env.EXPECTED_VERSION + ", got " + manifest.version)
+            }
+          '
+
+          integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+          {
+            echo "tarball=$tarball"
+            echo "integrity=$integrity"
+          } >> "$GITHUB_OUTPUT"
+      - name: Publish or recover npm package
+        env:
+          DIST_TAG: ${{ needs.build.outputs.dist_tag }}
+          LOCAL_INTEGRITY: ${{ steps.package.outputs.integrity }}
+          PACKAGE_NAME: ${{ matrix.package }}
+          PACKAGE_VERSION: ${{ needs.build.outputs.version }}
+          TARBALL: ${{ steps.package.outputs.tarball }}
+        run: |
+          set -euo pipefail
+
+          view_output="$RUNNER_TEMP/npm-view.json"
+          view_error="$RUNNER_TEMP/npm-view-error.log"
+
+          if npm view "$PACKAGE_NAME@$PACKAGE_VERSION" dist.integrity --json > "$view_output" 2> "$view_error"; then
+            registry_integrity="$(node --input-type=module -e '
+              import { readFileSync } from "node:fs"
+              const integrity = JSON.parse(readFileSync(process.argv[1], "utf8"))
+              if (typeof integrity !== "string") throw new Error("npm registry did not return a package integrity")
+              process.stdout.write(integrity)
+            ' "$view_output")"
+
+            if [[ "$registry_integrity" != "$LOCAL_INTEGRITY" ]]; then
+              echo "$PACKAGE_NAME@$PACKAGE_VERSION already exists with different content." >&2
+              echo "Registry integrity: $registry_integrity" >&2
+              echo "Artifact integrity: $LOCAL_INTEGRITY" >&2
+              exit 1
+            fi
+
+            echo "$PACKAGE_NAME@$PACKAGE_VERSION is already published with the expected content."
+          elif grep -qE '(^|[[:space:]])E404([[:space:]]|$)' "$view_error"; then
+            npm publish "$TARBALL" --access public --tag "$DIST_TAG"
+          else
+            cat "$view_error" >&2
+            echo "Unable to determine whether $PACKAGE_NAME@$PACKAGE_VERSION already exists." >&2
+            exit 1
+          fi
+
   purge:
     name: Purge jsdelivr cache
+    needs: [build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
+    if: ${{ needs.build.outputs.dist_tag == 'latest' }}
     steps:
       - name: Set up NodeJS LTS
         uses: actions/setup-node@v7
@@ -128,4 +254,3 @@ jobs:
         with:
           package: "@filteringdev/tinyshield"
           disttag: "latest"
-    needs: [release]
