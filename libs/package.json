@@ -38,7 +38,7 @@
   "devDependencies": {
     "@adguard/agtree": "^4.4.0",
     "@types/node": "^26.6.11",
-    "@types/web": "^0.0.359",
+    "@types/web": "^0.0.369",
     "@typescriptprime/securereq": "^2.1.0",
     "esbuild": "^0.28.2",
     "oxlint": "^1.97.0",
