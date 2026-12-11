@@ -1,69 +1,29 @@
-import * as TLDTS from 'tldts'
+import { ParseDomainEntry, type DomainEntry } from './domain-entry.js'
 
-type ParsedEntry = {
-  Entry: string
-  RootLabel: string
-  Stem: string
-  PublicSuffix: string | null
-  WildcardSuffix: boolean
-}
-
-function ParseEntry(Entry: string): ParsedEntry {
-  if (Entry.endsWith('.*') || Entry.endsWith('.tld')) {
-    const Stem = Entry.slice(0, Entry.endsWith('.tld') ? -4 : -2)
-    const RootLabel = Stem.split('.').at(-1) ?? Stem
-    return {
-      Entry: `${Stem}.tld`,
-      RootLabel,
-      Stem,
-      PublicSuffix: null,
-      WildcardSuffix: true
-    }
+function IsCoveredByParent(Child: DomainEntry, Parent: DomainEntry): boolean {
+  if (Parent.WildcardSuffix) {
+    if (Parent.SyntheticWildcard && (Child.IsPrivate || Child.WildcardSuffix)) return false
+    return Child.Stem === Parent.Stem || Child.Stem.endsWith(`.${Parent.Stem}`)
   }
 
-  const Parsed = TLDTS.parse(Entry)
-
-  if (Parsed.hostname && Parsed.publicSuffix && Parsed.hostname.endsWith(`.${Parsed.publicSuffix}`)) {
-    return {
-      Entry,
-      RootLabel: Parsed.domainWithoutSuffix ?? Parsed.hostname,
-      Stem: Parsed.hostname.slice(0, -(Parsed.publicSuffix.length + 1)),
-      PublicSuffix: Parsed.publicSuffix,
-      WildcardSuffix: false
-    }
-  }
-
-  const Stem = Parsed.hostname ?? Entry
-  return {
-    Entry,
-    RootLabel: Stem.split('.').at(-1) ?? Stem,
-    Stem,
-    PublicSuffix: Parsed.publicSuffix,
-    WildcardSuffix: false
-  }
-}
-
-function IsCoveredByParent(Child: ParsedEntry, Parent: ParsedEntry): boolean {
-  if (Child.Stem === Parent.Stem) {
-    return Parent.WildcardSuffix && !Child.WildcardSuffix
-  }
-  if (!Child.Stem.endsWith(`.${Parent.Stem}`)) {
+  if (
+    Child.WildcardSuffix ||
+    !Parent.HasPslBoundary ||
+    !Child.HasPslBoundary ||
+    Parent.RegistrableDomain !== Child.RegistrableDomain
+  ) {
     return false
   }
 
-  if (Parent.WildcardSuffix) {
-    return true
-  }
-
-  return !Child.WildcardSuffix && Child.PublicSuffix === Parent.PublicSuffix
+  return Child.Hostname !== Parent.Hostname && Child.Hostname.endsWith(`.${Parent.Hostname}`)
 }
 
 export function DiscardResolvedDupWildcard(OriginSet: Set<string>): Set<string> {
-  const ParsedEntries = [...OriginSet].map(ParseEntry)
+  const ParsedEntries = [...OriginSet].map(Entry => ParseDomainEntry(Entry))
 
   const ConcreteSuffixes = new Map<string, Set<string>>()
   ParsedEntries
-    .filter(Entry => !Entry.WildcardSuffix && Entry.PublicSuffix)
+    .filter(Entry => !Entry.WildcardSuffix && Entry.HasPslBoundary && Entry.IsIcann && !Entry.IsPrivate)
     .forEach(Entry => {
       const Suffixes = ConcreteSuffixes.get(Entry.Stem) ?? new Set<string>()
       Suffixes.add(Entry.PublicSuffix!)
@@ -75,15 +35,28 @@ export function DiscardResolvedDupWildcard(OriginSet: Set<string>): Set<string> 
       return Entry
     }
 
-    if ((ConcreteSuffixes.get(Entry.Stem)?.size ?? 0) >= 2) {
-      return ParseEntry(`${Entry.Stem}.tld`)
+    if (
+      Entry.HasPslBoundary &&
+      Entry.IsIcann &&
+      !Entry.IsPrivate &&
+      (ConcreteSuffixes.get(Entry.Stem)?.size ?? 0) >= 2
+    ) {
+      return ParseDomainEntry(`${Entry.Stem}.tld`, true)
     }
 
     return Entry
   })
 
   const Result = new Set<string>()
-  const UniqueNormalizedEntries = [...new Map(NormalizedEntries.map(Entry => [Entry.Entry, Entry])).values()]
+  const UniqueEntries = new Map<string, DomainEntry>()
+  for (const Entry of NormalizedEntries) {
+    const Existing = UniqueEntries.get(Entry.Entry)
+    if (!Existing || Existing.SyntheticWildcard && !Entry.SyntheticWildcard) {
+      UniqueEntries.set(Entry.Entry, Entry)
+    }
+  }
+
+  const UniqueNormalizedEntries = [...UniqueEntries.values()]
   for (const Entry of UniqueNormalizedEntries) {
     if (UniqueNormalizedEntries.some(Parent => Parent.Entry !== Entry.Entry && IsCoveredByParent(Entry, Parent))) {
       continue

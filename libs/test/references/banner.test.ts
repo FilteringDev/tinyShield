@@ -21,6 +21,22 @@ test('banner collapses wildcard suffixes and covered concrete domains to .tld', 
   expect(Banner).not.toContain('@include')
 })
 
+test('banner keeps private registrable domains concrete and isolated', () => {
+  const Url = new URL('https://example.com/')
+  const Banner = CreateBanner({
+    Version: '1', BuildType: 'production', Domains: new Set(['alice.github.io', 'bob.github.io']),
+    Author: 'author', Name: 'name', Namespace: 'namespace', HomepageURL: Url, SupportURL: Url,
+    UpdateURL: Url, DownloadURL: Url, License: 'license', Description: { en: 'description' }
+  })
+
+  expect(Banner.match(/^\/\/ @match\s+.*$/gm)).toEqual([
+    '// @match      *://alice.github.io/*',
+    '// @match      *://*.alice.github.io/*',
+    '// @match      *://bob.github.io/*',
+    '// @match      *://*.bob.github.io/*'
+  ])
+})
+
 test('banner rejects an empty matching set but accepts wildcard-only inputs', () => {
   const Url = new URL('https://example.com/')
   const Options = {

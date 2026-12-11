@@ -30,22 +30,23 @@
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsx scripts/bundle-references.ts",
+    "check:package": "pnpm run build && tsx scripts/check-package.ts",
     "lint": "tsc --noEmit && oxlint --type-aware source/**/*.ts test/**/*.ts",
     "test": "pnpm run build && vitest run"
   },
-  "dependencies": {
-    "@adguard/agtree": "^4.4.0",
-    "@typescriptprime/securereq": "^2.1.0",
-    "tldts": "^7.6.6",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
+    "@adguard/agtree": "^4.4.0",
     "@types/node": "^26.6.11",
     "@types/web": "^0.0.359",
+    "@typescriptprime/securereq": "^2.1.0",
+    "esbuild": "^0.28.2",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "tldts": "^7.6.6",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

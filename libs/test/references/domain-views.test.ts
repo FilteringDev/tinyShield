@@ -27,6 +27,27 @@ test('explicit wildcards and covered concrete domains collapse to .tld', () => {
   expect([...Views.get('EachDomainFull')!]).toEqual([new Set(['example.tld'])])
 })
 
+test('private registrable domains remain isolated in every view', () => {
+  const Domains = new Set([
+    'alice.github.com',
+    'alice.github.io',
+    'sub.alice.github.io',
+    'bob.github.io'
+  ])
+  const Views = CreateDomainViews(Domains)
+  const ExpectedGroups = [
+    new Set(['alice.github.com']),
+    new Set(['alice.github.io']),
+    new Set(['bob.github.io'])
+  ]
+
+  expect(Views.get('Normal')).toEqual(new Set(['alice.github.com', 'alice.github.io', 'bob.github.io']))
+  expect(Views.get('Full')).toEqual(new Set(['alice.github.com', 'alice.github.io', 'bob.github.io']))
+  expect([...Views.get('EachDomain')!]).toEqual(ExpectedGroups)
+  expect([...Views.get('EachDomainFull')!]).toEqual(ExpectedGroups)
+  expect([...Views.get('Groups')!.values()]).toEqual(ExpectedGroups)
+})
+
 test('domain views and group names do not depend on input order', () => {
   const Domains = ['z.example.com', 'a.example.com', 'example.net', 'example.com', 'wild.*']
   const Forward = CreateDomainViews(new Set(Domains))

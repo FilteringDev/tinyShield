@@ -47,6 +47,44 @@ test('group metadata maps only canonical .tld domains', async () => {
   }
 })
 
+test('group metadata isolates private registrable domains', async () => {
+  const Root = await mkdtemp(join(tmpdir(), 'tinyshield-private-group-'))
+  try {
+    const AliceDirectory = join(Root, 'dist/grouped/a')
+    const BobDirectory = join(Root, 'dist/grouped/b')
+    await Promise.all([
+      mkdir(AliceDirectory, { recursive: true }),
+      mkdir(BobDirectory, { recursive: true })
+    ])
+    await Promise.all([
+      writeFile(join(AliceDirectory, 'tinyShield-alice.github.io.user.js'), 'alice'),
+      writeFile(join(BobDirectory, 'tinyShield-bob.github.io.user.js'), 'bob')
+    ])
+
+    const Builder = new TestGroupedBuild(Root, new Set(['alice.github.io', 'bob.github.io']))
+    await Builder.MakeGroupMetadata()
+    const Metadata: unknown = JSON.parse(await readFile(join(Root, 'dist/grouped/metadata.json'), 'utf8'))
+    expect(Metadata).toEqual({
+      DomainMapping: {
+        'alice.github.io': 'alice.github.io',
+        'bob.github.io': 'bob.github.io'
+      },
+      FileMapping: {
+        'alice.github.io': {
+          SHA386: createHash('sha384').update('alice').digest('hex').toUpperCase(),
+          FileName: 'tinyShield-alice.github.io.user.js'
+        },
+        'bob.github.io': {
+          SHA386: createHash('sha384').update('bob').digest('hex').toUpperCase(),
+          FileName: 'tinyShield-bob.github.io.user.js'
+        }
+      }
+    })
+  } finally {
+    await rm(Root, { recursive: true, force: true })
+  }
+})
+
 test('standard and grouped workers build with collected matching rules', async () => {
   const Root = await mkdtemp(join(tmpdir(), 'tinyshield-build-'))
   try {

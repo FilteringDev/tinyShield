@@ -27,7 +27,9 @@ tinyShield 유저스크립트는 애드블록 커뮤니티에 의해 관리되�
 ### 빠른 시작
 아래 URL를 클릭하여 설치해주세요:
 
-생성된 스크립트는 `.*`로 끝나는 원본 패턴을 `.tld` `@match` 규칙으로 정규화합니다. 같은 이름의 서로 다른 public suffix가 2개 이상 입력되면 `example.com`과 `example.org` 대신 `example.tld`만 생성하고, 축약에 포함된 구체 도메인은 출력에서 제거합니다. 이 접미사 와일드카드는 Violentmonkey의 `.tld` 표기를 지원하는 실행기에서만 작동합니다.
+생성된 스크립트는 `.*`로 끝나는 원본 패턴을 `.tld` `@match` 규칙으로 정규화합니다. 같은 이름의 서로 다른 ICANN public suffix가 2개 이상 입력되면 `example.com`과 `example.org` 대신 `example.tld`만 생성하고, 축약에 포함된 구체 도메인은 출력에서 제거합니다. Private PSL registrable domain은 자동 축약하지 않고 격리하므로 `alice.github.io`와 `bob.github.io`는 각각 별도의 구체적인 매칭으로 유지됩니다. 이 접미사 와일드카드는 Violentmonkey의 `.tld` 표기를 지원하는 실행기에서만 작동합니다.
+
+배포된 `@filteringdev/tinyshield-lib`는 reference 처리 구현을 번들하므로 downstream 소비자는 `tldts`를 별도로 설치하지 않아도 됩니다.
 
 https://cdn.jsdelivr.net/npm/@filteringdev/tinyshield@latest/dist/tinyShield.user.js
 

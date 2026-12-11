@@ -27,7 +27,9 @@ If you believe this userscript is causing issues while in use, please use GitHub
 ### Quick Start
 Just click the following URL to detect this userscript.
 
-The generated scripts normalize source patterns ending in `.*` to `.tld` `@match` rules. When the input contains at least two distinct public-suffix variants for the same name, such as `example.com` and `example.org`, tinyShield emits only `example.tld`; the covered concrete domains are omitted. These suffix-wildcard rules require a userscript manager that supports Violentmonkey's `.tld` notation.
+The generated scripts normalize source patterns ending in `.*` to `.tld` `@match` rules. When the input contains at least two distinct ICANN public-suffix variants for the same name, such as `example.com` and `example.org`, tinyShield emits only `example.tld`; the covered concrete domains are omitted. Private PSL registrable domains are isolated and never auto-collapsed, so `alice.github.io` and `bob.github.io` remain separate concrete matches. These suffix-wildcard rules require a userscript manager that supports Violentmonkey's `.tld` notation.
+
+The published `@filteringdev/tinyshield-lib` bundles its reference-processing implementation and does not require downstream consumers to install `tldts`.
 
 https://cdn.jsdelivr.net/npm/@filteringdev/tinyshield@latest/dist/tinyShield.user.js
 

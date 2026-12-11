@@ -18,7 +18,9 @@ tinyShieldスクリプトは、Adblockコミュニティによって管理され
 ### クイックスタート
 このユーザースクリプトを検出するには、次のURLをクリックしてください。
 
-生成されたスクリプトは、`.*` で終わる元パターンを `.tld` の `@match` ルールに正規化します。同じ名前に異なる public suffix が2つ以上入力された場合、`example.com` と `example.org` の代わりに `example.tld` だけを生成し、集約対象の具体的なドメインは出力から除外します。この接尾辞ワイルドカードには、Violentmonkey の `.tld` 記法をサポートする実行環境が必要です。
+生成されたスクリプトは、`.*` で終わる元パターンを `.tld` の `@match` ルールに正規化します。同じ名前に異なる ICANN public suffix が2つ以上入力された場合、`example.com` と `example.org` の代わりに `example.tld` だけを生成し、集約対象の具体的なドメインは出力から除外します。Private PSL registrable domain は自動的に集約せず分離されるため、`alice.github.io` と `bob.github.io` はそれぞれ独立した具体的なマッチとして保持されます。この接尾辞ワイルドカードには、Violentmonkey の `.tld` 記法をサポートする実行環境が必要です。
+
+公開される `@filteringdev/tinyshield-lib` は reference 処理をバンドルするため、downstream の利用者が `tldts` を個別にインストールする必要はありません。
 
 https://cdn.jsdelivr.net/npm/@filteringdev/tinyshield@latest/dist/tinyShield.user.js
 

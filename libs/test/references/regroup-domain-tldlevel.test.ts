@@ -21,16 +21,32 @@ test('RegroupDomainTldLevel normalizes wildcard suffixes and removes covered chi
   return expect(RegroupDomainTldLevel(Origin)).toEqual(Expected)
 })
 
-test('RegroupDomainTldLevel throw error if multiple domains with the same TLD level exist', () => {
-  const Origin = new Set(['duckduckgo.com', 'duckduckgo.co.kr', 'duckduckgo.co.jp'])
-  let ErrorInstance: Error | undefined
+test('RegroupDomainTldLevel keeps domains outside the PSL as exact-host groups', () => {
+  const Origin = new Set(['service.invalid', 'sub.service.invalid'])
+  const Expected = new Set([
+    new Set(['service.invalid']),
+    new Set(['sub.service.invalid'])
+  ])
 
-  try {
-    RegroupDomainTldLevel(Origin)
-  } catch (Error_) {
-    ErrorInstance = Error_ as Error
-  }
+  return expect(RegroupDomainTldLevel(Origin)).toEqual(Expected)
+})
 
-  const Message = 'RegroupDomainTldLevel: Found multiple domains with the same TLD level. Use DiscardResolvedDupWildcard func first before using RegroupDomainTldLevel.'
-  return expect(ErrorInstance?.message).toBe(Message)
+test('RegroupDomainTldLevel isolates registrable domains across public and private suffixes', () => {
+  const Origin = new Set([
+    'alice.github.io',
+    'sub.alice.github.io',
+    'bob.github.io',
+    'alice.github.com',
+    'example.com',
+    'example.org'
+  ])
+  const Expected = new Set([
+    new Set(['alice.github.io']),
+    new Set(['bob.github.io']),
+    new Set(['alice.github.com']),
+    new Set(['example.com']),
+    new Set(['example.org'])
+  ])
+
+  return expect(RegroupDomainTldLevel(Origin)).toEqual(Expected)
 })

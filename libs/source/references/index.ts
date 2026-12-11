@@ -3,7 +3,7 @@ import { CustomDefinedMatches, CustomExcludeMatches } from './custom-defined.js'
 import { FetchAdShieldDomainsFromFiltersLists } from './filterslists.js'
 import { FetchIABSellersJsonData } from './iabsellers.js'
 import { DiscardResolvedDupWildcard } from './utils/discard-resolved-dup-wildcard.js'
-import { GetDomainRootLabel, RegroupDomainTldLevel } from './utils/regroup-domain-tldlevel.js'
+import { GetDomainGroupKey, RegroupDomainTldLevel } from './utils/regroup-domain-tldlevel.js'
 
 export { CustomDefinedMatches, CustomExcludeMatches } from './custom-defined.js'
 export { FetchAdShieldDomainsFromFiltersLists } from './filterslists.js'
@@ -28,13 +28,13 @@ export function CreateDomainViews(Domains: Set<string>): TASDomainContainer {
   const EachDomain = RegroupDomainTldLevel(NormalDomains)
   const MatchingGroups = new Map<string, Set<string>>()
   for (const Domain of FullDomains) {
-    const Root = GetDomainRootLabel(Domain)
-    const Group = MatchingGroups.get(Root) ?? new Set<string>()
+    const GroupKey = GetDomainGroupKey(Domain)
+    const Group = MatchingGroups.get(GroupKey) ?? new Set<string>()
     Group.add(Domain)
-    MatchingGroups.set(Root, Group)
+    MatchingGroups.set(GroupKey, Group)
   }
 
-  const Groups = new Map([...EachDomain].map(Group => [Group, MatchingGroups.get(GetDomainRootLabel(Group.values().next().value!))!] as const))
+  const Groups = new Map([...EachDomain].map(Group => [Group, MatchingGroups.get(GetDomainGroupKey(Group.values().next().value!))!] as const))
   const EachDomainFull = new Set(Groups.values())
   const Result: TASDomainContainer = new Map()
   Result.set('Normal', NormalDomains)
