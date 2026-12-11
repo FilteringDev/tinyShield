@@ -117,11 +117,16 @@ jobs:
           verify_manifest "${userscript_tarballs[0]}" "@filteringdev/tinyshield"
           verify_manifest "${library_tarballs[0]}" "@filteringdev/tinyshield-lib"
 
-          tar -tzf "${userscript_tarballs[0]}" | grep -Fxq "package/dist/tinyShield.user.js"
-          tar -tzf "${userscript_tarballs[0]}" | grep -Fxq "package/dist/grouped/metadata.json"
-          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/index.js"
-          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/index.d.ts"
-          tar -tzf "${library_tarballs[0]}" | grep -Fxq "package/dist/references/index.js"
+          userscript_contents="$RUNNER_TEMP/userscript-tarball-contents.txt"
+          library_contents="$RUNNER_TEMP/library-tarball-contents.txt"
+          tar -tzf "${userscript_tarballs[0]}" > "$userscript_contents"
+          tar -tzf "${library_tarballs[0]}" > "$library_contents"
+
+          grep -Fxq "package/dist/tinyShield.user.js" "$userscript_contents"
+          grep -Fxq "package/dist/grouped/metadata.json" "$userscript_contents"
+          grep -Fxq "package/dist/index.js" "$library_contents"
+          grep -Fxq "package/dist/index.d.ts" "$library_contents"
+          grep -Fxq "package/dist/references/index.js" "$library_contents"
       - name: Upload @filteringdev/tinyshield artifact
         uses: actions/upload-artifact@v4
         with:
