@@ -1,5 +1,12 @@
 import { ParseDomainEntry, type DomainEntry } from './domain-entry.js'
 
+function IsBarePublicSuffix(Entry: DomainEntry): boolean {
+  return !Entry.WildcardSuffix &&
+    (Entry.IsIcann || Entry.IsPrivate) &&
+    Entry.RegistrableDomain === null &&
+    Entry.PublicSuffix === Entry.Hostname
+}
+
 function IsCoveredByParent(Child: DomainEntry, Parent: DomainEntry): boolean {
   if (Parent.WildcardSuffix) {
     if (Parent.SyntheticWildcard && (Child.IsPrivate || Child.WildcardSuffix)) return false
@@ -19,7 +26,9 @@ function IsCoveredByParent(Child: DomainEntry, Parent: DomainEntry): boolean {
 }
 
 export function DiscardResolvedDupWildcard(OriginSet: Set<string>): Set<string> {
-  const ParsedEntries = [...OriginSet].map(Entry => ParseDomainEntry(Entry))
+  const ParsedEntries = [...OriginSet]
+    .map(Entry => ParseDomainEntry(Entry))
+    .filter(Entry => !IsBarePublicSuffix(Entry))
 
   const ConcreteSuffixes = new Map<string, Set<string>>()
   ParsedEntries

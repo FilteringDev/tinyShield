@@ -21,6 +21,25 @@ test('banner collapses wildcard suffixes and covered concrete domains to .tld', 
   expect(Banner).not.toContain('@include')
 })
 
+test('banner removes bare public suffixes from matching rules', () => {
+  const Url = new URL('https://example.com/')
+  const Options = {
+    Version: '1', BuildType: 'production' as const,
+    Domains: new Set(['com', 'at', 'de', 'co.uk', 'github.io', 'example.com']),
+    Author: 'author', Name: 'name', Namespace: 'namespace', HomepageURL: Url, SupportURL: Url,
+    UpdateURL: Url, DownloadURL: Url, License: 'license', Description: { en: 'description' }
+  }
+  const Banner = CreateBanner(Options)
+
+  expect(Banner.match(/^\/\/ @match\s+.*$/gm)).toEqual([
+    '// @match      *://example.com/*',
+    '// @match      *://*.example.com/*'
+  ])
+
+  Options.Domains = new Set(['com', 'at', 'de', 'co.uk', 'github.io'])
+  expect(() => CreateBanner(Options)).toThrow('No domains available')
+})
+
 test('banner keeps private registrable domains concrete and isolated', () => {
   const Url = new URL('https://example.com/')
   const Banner = CreateBanner({

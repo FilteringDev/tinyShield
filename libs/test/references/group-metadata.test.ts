@@ -91,7 +91,10 @@ test('standard and grouped workers build with collected matching rules', async (
     await symlink(new URL('../../../builder/', import.meta.url).pathname, join(Root, 'builder'), 'dir')
     await symlink(new URL('../../../userscript/', import.meta.url).pathname, join(Root, 'userscript'), 'dir')
     await symlink(new URL('../../../package.json', import.meta.url).pathname, join(Root, 'package.json'))
-    const Domains = new Set(['example.com', 'example.net', 'notebookcheck.*'])
+    const Domains = new Set([
+      'example.com', 'example.net', 'notebookcheck.*',
+      'com', 'at', 'de', 'co.uk', 'github.io'
+    ])
     await new TestStandardBuild(Root, Domains).Build()
     const Builder = new TestGroupedBuild(Root, Domains)
     await Builder.Build()
@@ -113,7 +116,19 @@ test('standard and grouped workers build with collected matching rules', async (
       expect(MatchRules).not.toContain('example.net')
       expect(MatchRules).not.toContain('example.org')
       expect(MatchRules).not.toContain('example.*')
+      for (const Suffix of ['com', 'at', 'de', 'co.uk', 'github.io']) {
+        expect(MatchRules).not.toContain(`*://${Suffix}/*`)
+        expect(MatchRules).not.toContain(`*://*.${Suffix}/*`)
+      }
       expect(Output).not.toContain('@include')
+    }
+    const Metadata = JSON.parse(await readFile(join(Root, 'dist/grouped/metadata.json'), 'utf8')) as {
+      DomainMapping: Record<string, string>
+      FileMapping: Record<string, unknown>
+    }
+    for (const Suffix of ['com', 'at', 'de', 'co.uk', 'github.io']) {
+      expect(Metadata.DomainMapping).not.toHaveProperty(Suffix)
+      expect(Metadata.FileMapping).not.toHaveProperty(Suffix)
     }
     expect(Grouped).not.toContain('notebookcheck.tld')
   } finally {

@@ -8,6 +8,16 @@ test('DiscardResolvedDupWildcard collapses duplicate suffixes to .tld', () => {
   return expect(DiscardResolvedDupWildcard(Input)).toEqual(Expected)
 })
 
+test('DiscardResolvedDupWildcard removes bare public suffixes', () => {
+  const Input = new Set([
+    'com', 'at', 'de', 'co.uk', 'github.io',
+    'example.com', 'alice.github.io', 'service.invalid', 'worldhistory', 'wild.*'
+  ])
+  const Expected = new Set(['example.com', 'alice.github.io', 'service.invalid', 'worldhistory', 'wild.tld'])
+
+  return expect(DiscardResolvedDupWildcard(Input)).toEqual(Expected)
+})
+
 test('DiscardResolvedDupWildcard does not remove non-duplicate wildcards', () => {
   const Input = new Set(['google.com', 'chatgpt.com', 'claude.ai', 'gemini.google.com', 'duck.com'])
   const Expected = new Set(['google.com', 'chatgpt.com', 'claude.ai', 'duck.com'])

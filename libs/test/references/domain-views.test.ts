@@ -19,6 +19,19 @@ test('collapses duplicate suffixes in every matching view', () => {
   ])
 })
 
+test('removes bare public suffixes from every matching view', () => {
+  const Domains = new Set(['com', 'at', 'de', 'co.uk', 'github.io', 'example.com', 'alice.github.io'])
+  const Views = CreateDomainViews(Domains)
+  const Expected = new Set(['alice.github.io', 'example.com'])
+  const ExpectedGroups = [new Set(['alice.github.io']), new Set(['example.com'])]
+
+  expect(Views.get('Normal')).toEqual(Expected)
+  expect(Views.get('Full')).toEqual(Expected)
+  expect([...Views.get('EachDomain')!]).toEqual(ExpectedGroups)
+  expect([...Views.get('EachDomainFull')!]).toEqual(ExpectedGroups)
+  expect([...Views.get('Groups')!.values()]).toEqual(ExpectedGroups)
+})
+
 test('explicit wildcards and covered concrete domains collapse to .tld', () => {
   const Domains = new Set(['example.*', 'example.com', 'sub.example.net'])
   const Views = CreateDomainViews(Domains)
