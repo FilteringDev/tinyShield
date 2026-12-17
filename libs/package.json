@@ -36,7 +36,7 @@
     "test": "pnpm run build && vitest run"
   },
   "devDependencies": {
-    "@adguard/agtree": "^4.4.0",
+    "@adguard/agtree": "^5.0.1",
     "@types/node": "^26.6.11",
     "@types/web": "^0.0.359",
     "@typescriptprime/securereq": "^2.1.0",
