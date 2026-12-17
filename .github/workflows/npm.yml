@@ -169,7 +169,7 @@ jobs:
       - name: Update npm package manager
         run: npm install -g npm@latest
       - name: Download npm package artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.artifact }}-${{ needs.build.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/npm-package
